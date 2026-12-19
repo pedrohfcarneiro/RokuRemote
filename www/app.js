@@ -6,6 +6,20 @@
   /* ---------- utilidades ---------- */
   var native = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform();
   var LocalIp = native ? window.Capacitor.registerPlugin('LocalIp') : null;
+  var VERSION = 'build 10';
+  /* chamada ao módulo nativo que nunca lança de forma síncrona */
+  function has(name) { try { return !!LocalIp && typeof LocalIp[name] === 'function'; } catch (e) { return false; } }
+  function callPlugin(name, args) {
+    return new Promise(function (res, rej) {
+      try { LocalIp[name](args).then(res, rej); } catch (e) { rej(e); }
+    });
+  }
+  function showError(where, e) {
+    var t = where + ': ' + (e && e.message ? e.message : String(e));
+    try { log('ERRO ' + t); toast(t); } catch (x) {}
+  }
+  window.addEventListener('error', function (ev) { showError('erro', ev.error || ev.message); });
+  window.addEventListener('unhandledrejection', function (ev) { showError('erro', ev.reason); });
   function errText(e) { return e && e.message ? e.message : String(e); }
   function withTimeout(p, ms, label) {
     return new Promise(function (res, rej) {
@@ -20,7 +34,7 @@
 
   /* Transporte: HTTP nativo (módulo próprio > CapacitorHttp > fetch) */
   function viaPlugin(method, url, o) {
-    return withTimeout(LocalIp.http({ url: url, method: method, timeout: o.timeout || 3000, blob: !!o.blob }), (o.timeout || 3000) + 2500, 'http')
+    return withTimeout(callPlugin('http', { url: url, method: method, timeout: o.timeout || 3000, blob: !!o.blob }), (o.timeout || 3000) + 2500, 'http')
       .then(function (r) { return { status: r.status, data: r.data }; });
   }
   function viaCapHttp(method, url, o) {
@@ -41,7 +55,7 @@
   }
   function transport(method, url, o) {
     o = o || {};
-    if (native && LocalIp) {
+    if (native && has('http')) {
       return viaPlugin(method, url, o).catch(function (e) {
         var m = errText(e);
         if (/not implemented|UNIMPLEMENTED|not available/i.test(m) && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp)
@@ -141,15 +155,17 @@
     $('#ip').value = roku.getHost();
     $('#prefix').value = '';
     $('#msg').textContent = ''; $('#scanres').innerHTML = '';
-    if (!dlg.open) dlg.showModal();
-    if (auto) search();
+    try { if (!dlg.open) dlg.showModal(); } catch (e) { dlg.setAttribute('open', ''); }
+    $('#ver').textContent = VERSION;
+    if (auto) { try { search(); } catch (e) { showError('busca', e); $('#msg').textContent = 'Erro ao iniciar a busca. Digite o IP da TV.'; } }
   }
   $('#tvbtn').addEventListener('click', function () { openDialog(true); });
   $('#close').addEventListener('click', function () { dlg.close(); });
 
   function connect(ip) {
     roku.setHost(ip); $('#msg').textContent = 'Conectando…';
-    return roku.deviceInfo(4000).then(function (d) {
+    var p; try { p = roku.deviceInfo(4000); } catch (e) { p = Promise.reject(e); }
+    return p.then(function (d) {
       store.set('ip', roku.getHost());
       appsLoadedFor = ''; failedOnce = false;
       setStatus('on', d.name + (d.model ? ' · ' + d.model : ''));
@@ -171,8 +187,8 @@
     var manual = $('#prefix').value.trim();
     if (manual) { if (manual.slice(-1) !== '.') manual += '.'; return Promise.resolve([manual]); }
     var fallback = function () { return COMMON; };
-    if (!LocalIp) return Promise.resolve(fallback());
-    return withTimeout(LocalIp.getAddress(), 3000, 'getAddress').then(function (r) {
+    if (!has('getAddress')) return Promise.resolve(fallback());
+    return withTimeout(callPlugin('getAddress', {}), 3000, 'getAddress').then(function (r) {
       var out = [];
       diag.addrs = (r.addresses || []).map(function (a) { return a.ip + ' (' + a.iface + ')'; });
       (r.addresses || []).forEach(function (a) {
@@ -195,8 +211,8 @@
   }
   /* Varre um /24. No app: teste de porta nativo (rápido); no navegador: HTTP */
   function scanPrefix(prefix, onProgress) {
-    if (LocalIp && LocalIp.scan) {
-      return withTimeout(LocalIp.scan({ prefix: prefix, timeout: 700, port: 8060 }), 15000, 'scan').then(function (r) {
+    if (has('scan')) {
+      return withTimeout(callPlugin('scan', { prefix: prefix, timeout: 700, port: 8060 }), 15000, 'scan').then(function (r) {
         log('scan ' + prefix + 'x: ' + (r.open || []).length + ' porta(s) 8060 aberta(s) ' + (r.open || []).join(', '));
         var open = r.open || [];
         return Promise.all(open.map(function (ip) { return roku.probe(ip).catch(function () { return null; }); }))
@@ -211,8 +227,8 @@
     $('#scanres').innerHTML = ''; $('#log').textContent = ''; btn.textContent = 'Procurando…'; msg.textContent = 'Procurando TVs no seu Wi-Fi…';
     var found = [], totalOpen = 0, scanned = [];
     diag = { addrs: [], ssdp: 0, open: 0 };
-    var ssdpP = (LocalIp && LocalIp.ssdp)
-      ? withTimeout(LocalIp.ssdp({ timeout: 3000 }), 8000, 'ssdp').then(function (r) { log('SSDP: ' + (r.ips || []).length + ' resposta(s) ' + (r.ips || []).join(', ')); return r.ips || []; }, function (e) { log('SSDP falhou: ' + errText(e)); return []; })
+    var ssdpP = has('ssdp')
+      ? withTimeout(callPlugin('ssdp', { timeout: 3000 }), 8000, 'ssdp').then(function (r) { log('SSDP: ' + (r.ips || []).length + ' resposta(s) ' + (r.ips || []).join(', ')); return r.ips || []; }, function (e) { log('SSDP falhou: ' + errText(e)); return []; })
       : Promise.resolve([]);
     function end() { if (my === searchId) btn.textContent = 'Procurar TV'; }
     networkPrefixes().then(function (prefixes) {
@@ -225,7 +241,7 @@
           if (my === searchId) msg.textContent = 'Procurando em ' + prefix + 'x … ' + Math.round(done / total * 100) + '%';
         }).catch(function (e) { log('scan ' + prefix + 'x falhou: ' + errText(e)); return { found: [], open: 0 }; }).then(function (r) {
           found = found.concat(r.found); totalOpen += r.open;
-          if (!LocalIp && found.length) return;
+          if (!has('scan') && found.length) return;
           return next();
         });
       }
