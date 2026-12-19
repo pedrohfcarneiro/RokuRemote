@@ -94,7 +94,7 @@
     <ol class="steps">
       <li>Celular e TV no <b>mesmo Wi-Fi</b>.</li>
       <li>Na TV: <b>Configurações › Sistema › Configurações avançadas do sistema › Controle por aplicativos móveis › Acesso à rede = Padrão ou Permissivo</b>.</li>
-      <li>Procure a TV automaticamente ou digite o IP (TV: Configurações › Rede › Sobre).</li>
+      <li>Toque em <b>Procurar TV</b>: o app acha sozinho as TVs Roku no seu Wi-Fi. Se preferir, digite o IP (TV: Configurações › Rede › Sobre).</li>
     </ol>
     <label>Endereço IP da TV
       <input id="ip" inputmode="decimal" placeholder="ex.: 192.168.0.25" autocomplete="off">
@@ -103,8 +103,8 @@
       <button type="button" id="save" class="pill acc">Conectar</button>
       <button type="button" id="scan" class="pill">Procurar TV</button>
     </div>
-    <label>Rede para procurar
-      <input id="prefix" inputmode="decimal" placeholder="ex.: 192.168.0." autocomplete="off">
+    <label id="prefixwrap" hidden>Rede para procurar (opcional)
+      <input id="prefix" inputmode="decimal" placeholder="automático, ex.: 192.168.0." autocomplete="off">
     </label>
     <div id="scanres" class="scanres"></div>
     <p id="msg" class="hint"></p>

@@ -1,0 +1,11 @@
+{
+  "name": "controle-roku-local-ip",
+  "version": "1.0.0",
+  "description": "Retorna o(s) endereço(s) IPv4 do Wi-Fi do aparelho (para varrer a rede atrás da TV).",
+  "files": ["android/src/main/", "android/build.gradle", "ios/Sources/", "Package.swift"],
+  "peerDependencies": { "@capacitor/core": ">=9.0.0" },
+  "capacitor": {
+    "ios": { "src": "ios" },
+    "android": { "src": "android" }
+  }
+}

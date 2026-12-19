@@ -2,3 +2,6 @@
 include ':capacitor-android'
 project(':capacitor-android').projectDir = new File('../node_modules/@capacitor/android/capacitor')
 
+
+include ':controle-roku-local-ip'
+project(':controle-roku-local-ip').projectDir = new File('../plugins/local-ip/android')

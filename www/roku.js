@@ -34,6 +34,13 @@
     return apps;
   }
 
+  /* '192.168.0.25' -> '192.168.0.' (ou '' se não for IPv4 privado) */
+  function prefixOf(ip) {
+    var m = /^(10|172\.(1[6-9]|2\d|3[01])|192\.168)\.(\d+\.)?(\d+)\.(\d+)$/.exec(String(ip || '').trim());
+    var q = /^(\d+)\.(\d+)\.(\d+)\.\d+$/.exec(String(ip || '').trim());
+    return m && q ? q[1] + '.' + q[2] + '.' + q[3] + '.' : '';
+  }
+
   /* transport(method, url, {timeout, blob}) -> Promise<{status, data}> */
   function create(transport) {
     var host = '';
@@ -89,12 +96,12 @@
             }, function () {})
             .then(function () { done++; if (onProgress) onProgress(done, total, found); return worker(); });
         }
-        for (var i = 0; i < 48; i++) workers.push(worker());
+        for (var i = 0; i < 64; i++) workers.push(worker());
         return Promise.all(workers).then(function () { return found; });
       }
     };
     return api;
   }
 
-  return { create: create, parseDeviceInfo: parseDeviceInfo, parseApps: parseApps };
+  return { create: create, prefixOf: prefixOf, parseDeviceInfo: parseDeviceInfo, parseApps: parseApps };
 });

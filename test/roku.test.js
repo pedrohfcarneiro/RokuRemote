@@ -1,6 +1,6 @@
 const http = require('http');
 const assert = require('assert');
-const { create } = require('../www/roku.js');
+const { create, prefixOf } = require('../www/roku.js');
 
 const log = [];
 const DEVICE = `<?xml version="1.0"?><device-info><serial-number>X01200DHUTHR</serial-number>
@@ -56,6 +56,11 @@ server.listen(0, '127.0.0.1', async () => {
   r.setHost('127.0.0.1:' + port);
   await assert.rejects(() => r.key('X').then(() => transport('GET', 'http://127.0.0.1:' + port + '/nope', {}).then(x => { if (x.status !== 200) throw new Error('HTTP ' + x.status); })), /HTTP 404/);
 
+  assert.strictEqual(prefixOf('192.168.15.42'), '192.168.15.');
+  assert.strictEqual(prefixOf('10.0.0.7'), '10.0.0.');
+  assert.strictEqual(prefixOf('172.20.5.9'), '172.20.5.');
+  assert.strictEqual(prefixOf('8.8.8.8'), '');
+  assert.strictEqual(prefixOf('abc'), '');
   console.log('OK - todos os testes passaram');
   server.close();
 });
