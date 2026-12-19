@@ -5,6 +5,9 @@ on:
   push:
     branches: [main, master]
 
+permissions:
+  contents: write
+
 jobs:
   android:
     name: APK Android
@@ -46,3 +49,21 @@ jobs:
         with:
           name: ControleRoku-iPhone-IPA
           path: ControleRoku-unsigned.ipa
+
+  release:
+    name: Publicar download
+    needs: [android, ios]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: dist }
+      - name: Criar release com os instaladores
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir out
+          cp dist/ControleRoku-Android-APK/app-debug.apk out/ControleRoku.apk
+          cp dist/ControleRoku-iPhone-IPA/ControleRoku-unsigned.ipa out/
+          gh release create "v1.0.${{ github.run_number }}" out/* -R "${{ github.repository }}" \
+            --title "Controle Roku v1.0.${{ github.run_number }}" \
+            --notes "ControleRoku.apk = Android (instalar direto). ControleRoku-unsigned.ipa = iPhone (precisa assinar, ver LEIA-ME)."
