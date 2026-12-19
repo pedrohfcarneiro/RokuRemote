@@ -48,7 +48,7 @@
 
   /* ---------- teclas ---------- */
   function press(key) {
-    if (!roku.getHost()) { openDialog(); return Promise.resolve(); }
+    if (!roku.getHost()) { openDialog(true); return Promise.resolve(); }
     if (navigator.vibrate) navigator.vibrate(8);
     return roku.key(key).then(sent, fail);
   }
@@ -102,19 +102,20 @@
   /* ---------- teclado ---------- */
   $('#kbsend').addEventListener('click', function () {
     var el = $('#kbtext'); var v = el.value; if (!v) return;
-    if (!roku.getHost()) return openDialog();
+    if (!roku.getHost()) return openDialog(true);
     roku.text(v).then(function () { el.value = ''; sent(); }, fail);
   });
 
   /* ---------- conexão ---------- */
   var dlg = $('#dlg');
-  function openDialog() {
+  function openDialog(auto) {
     $('#ip').value = roku.getHost();
     $('#prefix').value = '';
     $('#msg').textContent = ''; $('#scanres').innerHTML = '';
     if (!dlg.open) dlg.showModal();
+    if (auto) search();
   }
-  $('#tvbtn').addEventListener('click', openDialog);
+  $('#tvbtn').addEventListener('click', function () { openDialog(true); });
   $('#close').addEventListener('click', function () { dlg.close(); });
 
   function connect(ip) {
@@ -124,6 +125,7 @@
       appsLoadedFor = ''; failedOnce = false;
       setStatus('on', d.name + (d.model ? ' · ' + d.model : ''));
       $('#msg').textContent = ''; if (dlg.open) dlg.close();
+      return true;
     }, function () {
       setStatus('off'); $('#msg').textContent = 'Não consegui falar com a TV nesse IP. Verifique o IP, o Wi-Fi e a opção "Controle por aplicativos móveis" na TV.';
     });
@@ -206,5 +208,15 @@
 
   /* ---------- início ---------- */
   var saved = store.get('ip') || new URLSearchParams(location.search).get('ip');
-  if (saved) { connect(saved); } else { setTimeout(function () { openDialog(); search(); }, 300); }
+  function autoConnect() {
+    if (saved) {
+      return connect(saved).then(function (ok) { if (!ok) { setTimeout(function () { openDialog(true); }, 200); } });
+    }
+    setTimeout(function () { openDialog(true); }, 300);
+  }
+  autoConnect();
+  /* ao voltar para o app sem TV conectada, procura de novo */
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && $('#dot').className.indexOf('on') < 0 && !dlg.open) openDialog(true);
+  });
 })();
