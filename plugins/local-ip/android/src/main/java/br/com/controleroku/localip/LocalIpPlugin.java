@@ -6,7 +6,12 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import android.content.Context;
+import android.net.wifi.WifiManager;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
 import java.net.Inet4Address;
+import java.net.SocketTimeoutException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Socket;
@@ -88,6 +93,58 @@ public class LocalIpPlugin extends Plugin {
                 }
                 JSObject ret = new JSObject();
                 ret.put("open", open);
+                call.resolve(ret);
+            }
+        }).start();
+    }
+
+    /** SSDP (multicast UDP): pergunta quem é Roku na rede, independente de sub-rede. */
+    @PluginMethod
+    public void ssdp(final PluginCall call) {
+        final int timeout = call.getInt("timeout", 2500);
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                JSArray out = new JSArray();
+                java.util.HashSet<String> seen = new java.util.HashSet<>();
+                WifiManager.MulticastLock lock = null;
+                DatagramSocket sock = null;
+                try {
+                    WifiManager wm = (WifiManager) getContext().getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+                    if (wm != null) {
+                        lock = wm.createMulticastLock("controleroku");
+                        lock.setReferenceCounted(false);
+                        lock.acquire();
+                    }
+                    sock = new DatagramSocket();
+                    sock.setBroadcast(true);
+                    sock.setSoTimeout(400);
+                    byte[] msg = ("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\n"
+                        + "MAN: \"ssdp:discover\"\r\nMX: 2\r\nST: roku:ecp\r\n\r\n").getBytes("UTF-8");
+                    InetAddress group = InetAddress.getByName("239.255.255.250");
+                    long end = System.currentTimeMillis() + timeout;
+                    long nextSend = 0;
+                    byte[] buf = new byte[4096];
+                    while (System.currentTimeMillis() < end) {
+                        if (System.currentTimeMillis() >= nextSend) {
+                            sock.send(new DatagramPacket(msg, msg.length, group, 1900));
+                            nextSend = System.currentTimeMillis() + 700;
+                        }
+                        try {
+                            DatagramPacket p = new DatagramPacket(buf, buf.length);
+                            sock.receive(p);
+                            String r = new String(p.getData(), 0, p.getLength(), "UTF-8").toLowerCase();
+                            String ip = p.getAddress().getHostAddress();
+                            if (r.contains("roku") && seen.add(ip)) out.put(ip);
+                        } catch (SocketTimeoutException ignored) { }
+                    }
+                } catch (Exception ignored) {
+                } finally {
+                    try { if (sock != null) sock.close(); } catch (Exception ignored) { }
+                    try { if (lock != null && lock.isHeld()) lock.release(); } catch (Exception ignored) { }
+                }
+                JSObject ret = new JSObject();
+                ret.put("ips", out);
                 call.resolve(ret);
             }
         }).start();

@@ -135,6 +135,7 @@
   /* Descobre as redes (/24) em que o celular está: plugin nativo no app, lista comum no navegador */
   var LocalIp = native ? window.Capacitor.registerPlugin('LocalIp') : null;
   var COMMON = ['192.168.0.', '192.168.1.', '192.168.15.', '192.168.100.', '10.0.0.', '192.168.2.', '10.0.1.'];
+  var diag = { addrs: [], ssdp: 0, open: 0 };
   function networkPrefixes() {
     var manual = $('#prefix').value.trim();
     if (manual) { if (manual.slice(-1) !== '.') manual += '.'; return Promise.resolve([manual]); }
@@ -142,6 +143,7 @@
     if (!LocalIp) return Promise.resolve(fallback());
     return LocalIp.getAddress().then(function (r) {
       var out = [];
+      diag.addrs = (r.addresses || []).map(function (a) { return a.ip + ' (' + a.iface + ')'; });
       (r.addresses || []).forEach(function (a) {
         var p = RokuLib.prefixOf(a.ip); if (p && out.indexOf(p) < 0) out.push(p);
       });
@@ -175,6 +177,10 @@
     var my = ++searchId, msg = $('#msg'), btn = $('#scan');
     $('#scanres').innerHTML = ''; btn.textContent = 'Procurando…'; msg.textContent = 'Procurando TVs no seu Wi-Fi…';
     var found = [], totalOpen = 0, scanned = [];
+    diag = { addrs: [], ssdp: 0, open: 0 };
+    var ssdpP = (LocalIp && LocalIp.ssdp)
+      ? LocalIp.ssdp({ timeout: 3000 }).then(function (r) { return r.ips || []; }, function () { return []; })
+      : Promise.resolve([]);
     function end() { if (my === searchId) btn.textContent = 'Procurar TV'; }
     networkPrefixes().then(function (prefixes) {
       var i = 0;
@@ -192,12 +198,23 @@
       }
       return next();
     }).then(function () {
+      return ssdpP.then(function (ips) {
+        diag.ssdp = ips.length;
+        var known = found.map(function (d) { return d.ip; });
+        var extra = ips.filter(function (ip) { return known.indexOf(ip) < 0; });
+        return Promise.all(extra.map(function (ip) { return roku.probe(ip).catch(function () { return null; }); }))
+          .then(function (l) { found = found.concat(l.filter(Boolean)); });
+      });
+    }).then(function () {
+      diag.open = totalOpen;
       if (my !== searchId) return;
       end();
       if (found.length === 1) { $('#ip').value = found[0].ip; msg.textContent = 'TV encontrada: ' + found[0].name; return connect(found[0].ip); }
       if (found.length) { msg.textContent = 'Toque na sua TV:'; showFound(found); return; }
       $('#prefixwrap').hidden = false;
-      msg.textContent = 'Nenhuma TV encontrada (redes verificadas: ' + scanned.join(', ') + '). Confira se celular e TV estão no mesmo Wi-Fi e se "Controle por aplicativos móveis" está em Padrão/Permissivo na TV. Você também pode informar a rede ou o IP manualmente.';
+      msg.textContent = 'Nenhuma TV encontrada.\n\nDiagnóstico: celular ' + (diag.addrs.join(', ') || 'IP não detectado') +
+        ' · redes verificadas: ' + scanned.join(', ') + ' · aparelhos com porta 8060 aberta: ' + diag.open + ' · respostas SSDP: ' + diag.ssdp +
+        '.\n\nConfira se celular e TV estão no mesmo Wi-Fi e se "Controle por aplicativos móveis" está em Padrão/Permissivo na TV. Você também pode informar a rede ou o IP manualmente.';
     }).catch(function (e) {
       if (my !== searchId) return;
       end(); $('#prefixwrap').hidden = false;
