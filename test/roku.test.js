@@ -45,6 +45,9 @@ server.listen(0, '127.0.0.1', async () => {
     'POST /keypress/Lit_a', 'POST /keypress/Lit_%C3%A9', 'POST /keypress/Lit_%20', 'POST /keypress/Lit_1',
     'POST /launch/12']);
 
+  const pr = await create(transport).probe('127.0.0.1:' + port.toString().replace(/^/, '')).catch(e => e);
+  // (probe usa porta 8060 fixa: só valida que rejeita limpo sem TV)
+  assert.ok(pr instanceof Error);
   // scan: encontra o mock em 127.0.0.x? usa porta custom, então só testa que falha limpo
   const found = await create((m, u, o) => /127\.0\.0\.7:8060/.test(u)
     ? Promise.resolve({ status: 200, data: DEVICE }) : Promise.reject(new Error('x')))

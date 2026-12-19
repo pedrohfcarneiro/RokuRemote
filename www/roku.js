@@ -82,6 +82,15 @@
           .then(ok).then(function (r) { return r.data; });
       },
 
+      /* Consulta um IP e devolve os dados da TV (com .ip) ou rejeita */
+      probe: function (ip) {
+        return transport('GET', 'http://' + ip + ':8060/query/device-info', { timeout: 2500 })
+          .then(ok).then(function (r) {
+            if (!/<device-info>/.test(r.data || '')) throw new Error('nao e Roku');
+            var d = parseDeviceInfo(r.data); d.ip = ip; return d;
+          });
+      },
+
       /* Procura TVs Roku numa sub-rede, ex.: scan('192.168.0.') */
       scan: function (prefix, onProgress) {
         var found = [], next = 1, done = 0, total = 254, workers = [];

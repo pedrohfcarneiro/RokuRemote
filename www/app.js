@@ -147,7 +147,6 @@
     }, fallback);
   }
 
-  var scanning = false;
   function showFound(list) {
     var box = $('#scanres'); box.innerHTML = '';
     list.forEach(function (d) {
@@ -158,32 +157,50 @@
       box.appendChild(b);
     });
   }
+  /* Varre um /24. No app: teste de porta nativo (rápido); no navegador: HTTP */
+  function scanPrefix(prefix, onProgress) {
+    if (LocalIp && LocalIp.scan) {
+      return LocalIp.scan({ prefix: prefix, timeout: 700, port: 8060 }).then(function (r) {
+        var open = r.open || [];
+        return Promise.all(open.map(function (ip) { return roku.probe(ip).catch(function () { return null; }); }))
+          .then(function (l) { return { found: l.filter(Boolean), open: open.length }; });
+      });
+    }
+    return roku.scan(prefix, onProgress).then(function (l) { return { found: l, open: l.length }; });
+  }
+  var searchId = 0;
   function search() {
-    if (scanning) return;
-    scanning = true; $('#scanres').innerHTML = ''; $('#msg').textContent = 'Procurando TVs no seu Wi-Fi…';
-    var found = [];
+    var my = ++searchId, msg = $('#msg'), btn = $('#scan');
+    $('#scanres').innerHTML = ''; btn.textContent = 'Procurando…'; msg.textContent = 'Procurando TVs no seu Wi-Fi…';
+    var found = [], totalOpen = 0, scanned = [];
+    function end() { if (my === searchId) btn.textContent = 'Procurar TV'; }
     networkPrefixes().then(function (prefixes) {
       var i = 0;
       function next() {
-        if (i >= prefixes.length) return Promise.resolve();
-        var prefix = prefixes[i++], n = prefixes.length;
-        return roku.scan(prefix, function (done, total) {
-          $('#msg').textContent = 'Procurando TVs no seu Wi-Fi… ' + Math.round(((i - 1) + done / total) / n * 100) + '%';
-        }).then(function (list) {
-          found = found.concat(list);
-          // nas redes "comuns" (sem plugin) para na primeira que achar algo
+        if (my !== searchId || i >= prefixes.length) return Promise.resolve();
+        var prefix = prefixes[i++]; scanned.push(prefix + 'x');
+        msg.textContent = 'Procurando em ' + prefix + 'x …';
+        return scanPrefix(prefix, function (done, total) {
+          if (my === searchId) msg.textContent = 'Procurando em ' + prefix + 'x … ' + Math.round(done / total * 100) + '%';
+        }).then(function (r) {
+          found = found.concat(r.found); totalOpen += r.open;
           if (!LocalIp && found.length) return;
           return next();
         });
       }
       return next();
     }).then(function () {
-      scanning = false;
-      if (found.length === 1) { $('#ip').value = found[0].ip; $('#msg').textContent = 'TV encontrada: ' + found[0].name; return connect(found[0].ip); }
-      if (found.length) { $('#msg').textContent = 'Toque na sua TV:'; showFound(found); return; }
+      if (my !== searchId) return;
+      end();
+      if (found.length === 1) { $('#ip').value = found[0].ip; msg.textContent = 'TV encontrada: ' + found[0].name; return connect(found[0].ip); }
+      if (found.length) { msg.textContent = 'Toque na sua TV:'; showFound(found); return; }
       $('#prefixwrap').hidden = false;
-      $('#msg').textContent = 'Nenhuma TV encontrada. Confira se celular e TV estão no mesmo Wi-Fi e se "Controle por aplicativos móveis" está em Padrão/Permissivo na TV. Você também pode informar a rede ou o IP manualmente.';
-    }).catch(function () { scanning = false; $('#msg').textContent = 'Erro ao procurar. Tente digitar o IP da TV.'; });
+      msg.textContent = 'Nenhuma TV encontrada (redes verificadas: ' + scanned.join(', ') + '). Confira se celular e TV estão no mesmo Wi-Fi e se "Controle por aplicativos móveis" está em Padrão/Permissivo na TV. Você também pode informar a rede ou o IP manualmente.';
+    }).catch(function (e) {
+      if (my !== searchId) return;
+      end(); $('#prefixwrap').hidden = false;
+      msg.textContent = 'Erro ao procurar (' + (e && e.message ? e.message : e) + '). Tente digitar o IP da TV.';
+    });
   }
   $('#scan').addEventListener('click', search);
 
