@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d12">
+<title>Controle Roku</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <button id="tvbtn" class="tvbtn" aria-label="Configurar TV">
+    <span id="dot" class="dot"></span>
+    <span id="tvname">Toque para conectar</span>
+  </button>
+  <button class="key power" data-key="Power" aria-label="Ligar/desligar">⏻</button>
+</header>
+
+<main>
+  <section id="v-remote" class="view on">
+    <div class="row two">
+      <button class="key pill" data-key="Back">← Voltar</button>
+      <button class="key pill" data-key="Home">⌂ Início</button>
+    </div>
+
+    <div class="dpad">
+      <button class="key up"    data-key="Up"     data-repeat aria-label="Cima">▲</button>
+      <button class="key left"  data-key="Left"   data-repeat aria-label="Esquerda">◀</button>
+      <button class="key ok"    data-key="Select" aria-label="OK">OK</button>
+      <button class="key right" data-key="Right"  data-repeat aria-label="Direita">▶</button>
+      <button class="key down"  data-key="Down"   data-repeat aria-label="Baixo">▼</button>
+    </div>
+
+    <div class="row three">
+      <button class="key pill" data-key="InstantReplay" aria-label="Repetir">↺</button>
+      <button class="key pill" data-key="Info" aria-label="Opções">✱</button>
+      <button class="key pill" data-key="Search" aria-label="Buscar">⌕</button>
+    </div>
+
+    <div class="row three">
+      <button class="key pill" data-key="Rev" data-repeat aria-label="Retroceder">⏪</button>
+      <button class="key pill big" data-key="Play" aria-label="Play/Pausa">⏯</button>
+      <button class="key pill" data-key="Fwd" data-repeat aria-label="Avançar">⏩</button>
+    </div>
+
+    <div class="rockers">
+      <div class="rocker">
+        <button class="key" data-key="VolumeUp" data-repeat aria-label="Volume +">+</button>
+        <span>VOL</span>
+        <button class="key" data-key="VolumeDown" data-repeat aria-label="Volume -">−</button>
+      </div>
+      <button class="key mute" data-key="VolumeMute">🔇<small>MUDO</small></button>
+      <div class="rocker">
+        <button class="key" data-key="ChannelUp" aria-label="Canal +">+</button>
+        <span>CH</span>
+        <button class="key" data-key="ChannelDown" aria-label="Canal -">−</button>
+      </div>
+    </div>
+
+    <div class="inputs">
+      <button class="key chip" data-key="InputTuner">TV</button>
+      <button class="key chip" data-key="InputHDMI1">HDMI 1</button>
+      <button class="key chip" data-key="InputHDMI2">HDMI 2</button>
+      <button class="key chip" data-key="InputHDMI3">HDMI 3</button>
+      <button class="key chip" data-key="InputAV1">AV</button>
+    </div>
+  </section>
+
+  <section id="v-apps" class="view">
+    <div id="apps" class="apps"></div>
+    <p id="appsmsg" class="hint"></p>
+  </section>
+
+  <section id="v-kb" class="view">
+    <p class="hint">Digite aqui para escrever na TV (busca, senhas, etc.). Abra antes o campo de texto na TV.</p>
+    <input id="kbtext" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Digite e toque em Enviar">
+    <div class="row three">
+      <button id="kbsend" class="pill acc">Enviar</button>
+      <button class="key pill" data-key="Backspace" data-repeat>⌫ Apagar</button>
+      <button class="key pill" data-key="Enter">↵ Enter</button>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button data-tab="remote" class="on">🎮<small>Controle</small></button>
+  <button data-tab="apps">▦<small>Apps</small></button>
+  <button data-tab="kb">⌨<small>Teclado</small></button>
+</nav>
+
+<dialog id="dlg">
+  <form method="dialog" id="setup">
+    <h2>Conectar à TV</h2>
+    <ol class="steps">
+      <li>Celular e TV no <b>mesmo Wi-Fi</b>.</li>
+      <li>Na TV: <b>Configurações › Sistema › Configurações avançadas do sistema › Controle por aplicativos móveis › Acesso à rede = Padrão ou Permissivo</b>.</li>
+      <li>Procure a TV automaticamente ou digite o IP (TV: Configurações › Rede › Sobre).</li>
+    </ol>
+    <label>Endereço IP da TV
+      <input id="ip" inputmode="decimal" placeholder="ex.: 192.168.0.25" autocomplete="off">
+    </label>
+    <div class="row two">
+      <button type="button" id="save" class="pill acc">Conectar</button>
+      <button type="button" id="scan" class="pill">Procurar TV</button>
+    </div>
+    <label>Rede para procurar
+      <input id="prefix" inputmode="decimal" placeholder="ex.: 192.168.0." autocomplete="off">
+    </label>
+    <div id="scanres" class="scanres"></div>
+    <p id="msg" class="hint"></p>
+    <button type="button" id="close" class="pill">Fechar</button>
+  </form>
+</dialog>
+
+<script src="roku.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
