@@ -6,7 +6,7 @@
   /* ---------- utilidades ---------- */
   var native = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform();
   var LocalIp = native ? window.Capacitor.registerPlugin('LocalIp') : null;
-  var VERSION = 'build 10';
+  var VERSION = 'build 11';
   /* chamada ao módulo nativo que nunca lança de forma síncrona */
   function has(name) { try { return !!LocalIp && typeof LocalIp[name] === 'function'; } catch (e) { return false; } }
   function callPlugin(name, args) {
@@ -77,6 +77,7 @@
     t.textContent = msg; t.hidden = false; clearTimeout(toastT);
     toastT = setTimeout(function () { t.hidden = true; }, 3500);
   }
+  try { $('#tvname').textContent = 'Toque para conectar · ' + VERSION; } catch (e) {}
   function setStatus(state, name) {
     $('#dot').className = 'dot ' + state;
     if (name) $('#tvname').textContent = name;
