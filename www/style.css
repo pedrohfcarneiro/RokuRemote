@@ -49,3 +49,6 @@ dialog h2{margin:0 0 8px}dialog label{display:block;font-size:14px;color:var(--m
 .scanres button{width:100%;text-align:left;background:var(--card);border:0;border-radius:12px;padding:12px;margin-top:8px}
 .scanres small{color:var(--mut);display:block}
 .toast{position:fixed;left:50%;bottom:calc(84px + var(--safe-b));transform:translateX(-50%);background:#2a1a1e;color:#ffb3bb;padding:10px 16px;border-radius:12px;font-size:14px;max-width:88vw;text-align:center;z-index:9}
+
+.log{font:11px/1.4 ui-monospace,monospace;color:var(--mut);white-space:pre-wrap;word-break:break-all;margin:0 0 10px;max-height:160px;overflow:auto;user-select:text;-webkit-user-select:text}
+.log:empty{display:none}

@@ -10,6 +10,11 @@ import android.content.Context;
 import android.net.wifi.WifiManager;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
+import android.util.Base64;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.net.Inet4Address;
 import java.net.SocketTimeoutException;
 import java.net.InetAddress;
@@ -146,6 +151,50 @@ public class LocalIpPlugin extends Plugin {
                 JSObject ret = new JSObject();
                 ret.put("ips", out);
                 call.resolve(ret);
+            }
+        }).start();
+    }
+
+    /** HTTP simples (GET/POST sem corpo) direto pela rede do aparelho. */
+    @PluginMethod
+    public void http(final PluginCall call) {
+        final String urlStr = call.getString("url", "");
+        final String method = call.getString("method", "GET");
+        final int timeout = call.getInt("timeout", 3000);
+        final boolean blob = Boolean.TRUE.equals(call.getBoolean("blob", false));
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                HttpURLConnection c = null;
+                try {
+                    c = (HttpURLConnection) new URL(urlStr).openConnection();
+                    c.setRequestMethod(method);
+                    c.setConnectTimeout(timeout);
+                    c.setReadTimeout(timeout);
+                    c.setUseCaches(false);
+                    if ("POST".equals(method)) {
+                        c.setDoOutput(true);
+                        c.setFixedLengthStreamingMode(0);
+                        c.getOutputStream().close();
+                    }
+                    int code = c.getResponseCode();
+                    InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
+                    ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                    if (in != null) {
+                        byte[] buf = new byte[4096];
+                        int n;
+                        while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                        in.close();
+                    }
+                    JSObject ret = new JSObject();
+                    ret.put("status", code);
+                    ret.put("data", blob ? Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP) : bo.toString("UTF-8"));
+                    call.resolve(ret);
+                } catch (Exception e) {
+                    call.reject(e.getClass().getSimpleName() + ": " + e.getMessage());
+                } finally {
+                    if (c != null) c.disconnect();
+                }
             }
         }).start();
     }

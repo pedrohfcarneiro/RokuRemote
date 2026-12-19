@@ -7,7 +7,8 @@ public class LocalIpPlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "LocalIp"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "getAddress", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "scan", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "scan", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "http", returnType: CAPPluginReturnPromise)
     ]
 
     @objc func getAddress(_ call: CAPPluginCall) {
@@ -87,5 +88,24 @@ public class LocalIpPlugin: CAPPlugin, CAPBridgedPlugin {
             group.wait()
             call.resolve(["open": open])
         }
+    }
+
+    /// HTTP simples (GET/POST sem corpo) direto pela rede do aparelho.
+    @objc func http(_ call: CAPPluginCall) {
+        guard let urlStr = call.getString("url"), let url = URL(string: urlStr) else {
+            call.reject("URL inválida"); return
+        }
+        let timeout = TimeInterval(call.getInt("timeout") ?? 3000) / 1000.0
+        var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
+        req.httpMethod = call.getString("method") ?? "GET"
+        if req.httpMethod == "POST" { req.httpBody = Data() }
+        let blob = call.getBool("blob") ?? false
+        URLSession.shared.dataTask(with: req) { data, resp, err in
+            if let err = err { call.reject(err.localizedDescription); return }
+            let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            let d = data ?? Data()
+            call.resolve(["status": status,
+                          "data": blob ? d.base64EncodedString() : (String(data: d, encoding: .utf8) ?? "")])
+        }.resume()
     }
 }
