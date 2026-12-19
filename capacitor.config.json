@@ -1,0 +1,12 @@
+{
+  "appId": "br.com.controleroku.app",
+  "appName": "Controle Roku",
+  "webDir": "www",
+  "backgroundColor": "#0b0d12",
+  "plugins": {
+    "CapacitorHttp": { "enabled": true }
+  },
+  "server": {
+    "cleartext": true
+  }
+}
